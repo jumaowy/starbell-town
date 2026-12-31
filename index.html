@@ -1,0 +1,23 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>星铃镇 · 受邀进入</title>
+<style>body{margin:0;background:#241e35;color:#ffe3a3;font:16px/1.8 system-ui;min-height:100dvh;display:grid;place-items:center;text-align:center}article{padding:24px}h1{letter-spacing:8px;margin:10px}p{color:#ffdcac}svg{width:100px;shape-rendering:crispEdges}</style>
+<article><svg viewBox="0 0 24 21"><path fill="#ffcd84" d="M3 9h18v11H3z"/><path fill="#ec7345" d="M5 2h14v2H5zM3 4h18v3H3zM1 7h22v3H1z"/><path fill="#854336" d="M1 10h22v1H1zM9 13h6v7H9z"/><path fill="#8edac5" d="M4 13h3v4H4zM17 13h3v4h-3z"/><path fill="#ffdf78" d="M13 16h1v1h-1z"/></svg><h1>星铃镇</h1><p id="note">正在检查邀请…</p></article>
+<script>
+(async function(){
+ window.addEventListener('hashchange',()=>location.reload());
+ const note=document.getElementById('note'),code=location.hash.slice(1)
+ if(!/^[A-Za-z0-9_-]{43}$/.test(code)){note.textContent='仅限受邀玩家，请用包含 # 和密钥的完整链接打开。';return}
+ try{
+ const raw=Uint8Array.from(atob(code.replaceAll('-','+').replaceAll('_','/')+'='),s=>s.charCodeAt(0))
+ const base=await crypto.subtle.importKey('raw',raw,'HKDF',false,['deriveBits'])
+ async function derive(label){return crypto.subtle.deriveBits({name:'HKDF',hash:'SHA-256',salt:new Uint8Array(32),info:new TextEncoder().encode(label)},base,256)}
+ const key=await crypto.subtle.importKey('raw',await derive('town-game-v1'),'AES-GCM',false,['decrypt'])
+ const resp=await fetch('./town.bin',{cache:'no-store'})
+ if(!resp.ok)throw Error('download')
+ const bytes=new Uint8Array(await resp.arrayBuffer())
+ const html=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12)))
+ window.townChannel={key:await crypto.subtle.importKey('raw',await derive('town-state-v1'),'AES-GCM',false,['encrypt','decrypt']),topic:'starbell/v1/'+Array.from(new Uint8Array(await derive('town-room-v1')),n=>n.toString(16).padStart(2,'0')).join('')}
+ document.open();document.write(html);document.close()
+ }catch(e){note.textContent=e.name==='OperationError'?'邀请密钥不匹配，请向朋友索取最新链接。':'小镇加载失败，请在系统浏览器中联网重试。'}
+})()
+</script></html>
+
